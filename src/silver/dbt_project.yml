@@ -1,0 +1,6 @@
+name: beer_ratings_silver
+version: "1.0.0"
+config-version: 2
+profile: beer_ratings_silver
+model-paths: ["models"]
+test-paths: ["tests"]

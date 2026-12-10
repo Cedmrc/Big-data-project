@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Original Kaggle beer records downloaded from the project's S3 raw prefix.
+    tables:
+      - name: beer_profile_and_ratings
+        description: Byte-checked local copy of the Bronze CSV stored in Onyxia S3.
+        config:
+          external_location: >-
+            read_csv('{{ env_var("BEER_BRONZE_CSV") | replace("'", "''") }}',
+            header=true, delim=',', quote='"', escape='"', all_varchar=true)

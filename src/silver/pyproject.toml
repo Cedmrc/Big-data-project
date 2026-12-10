@@ -1,0 +1,9 @@
+[project]
+name = "beer-ratings-silver"
+version = "1.0.0"
+requires-python = ">=3.13,<3.15"
+dependencies = [
+  "dbt-core==1.12.5",
+  "dbt-duckdb==1.11.1",
+  "duckdb==1.5.5",
+]

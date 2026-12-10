@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: beer_ratings
+    description: Validated beer ratings at one row per beer, brewery, and style.
+    columns:
+      - name: beer_name
+        description: Trimmed beer name from the Bronze CSV.
+        data_tests: [not_null]
+      - name: brewery
+        description: Trimmed brewery name used to distinguish beers with the same name.
+        data_tests: [not_null]
+      - name: style
+        description: Trimmed style label used to group beers in Gold.
+        data_tests: [not_null]
+      - name: review_overall
+        description: Beer-level overall rating on a five-point scale, stored as DECIMAL(7,6).
+        data_tests: [not_null]
+      - name: number_of_reviews
+        description: Positive integer count of reviews for the beer.
+        data_tests: [not_null]
