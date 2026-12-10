@@ -1,0 +1,54 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: beer-bronze-
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ingest
+          image: inseefrlab/onyxia-vscode-pyspark:py3.14.7-spark4.3.0
+          command: ["python3", "/import/ingest_beer_csv.py"]
+          args: ["/import/archive.zip"]
+          env:
+            - name: BEER_BUCKET
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: S3_ENDPOINT
+              value: https://s3.seaweedfs.adm.adaltas.cloud
+            - name: AWS_SHARED_CREDENTIALS_FILE
+              value: /var/run/beer-s3/credentials
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: bronze-input
+              mountPath: /import
+              readOnly: true
+            - name: s3-profile
+              mountPath: /var/run/beer-s3
+              readOnly: true
+      volumes:
+        - name: bronze-input
+          configMap:
+            name: beer-bronze-input
+        - name: s3-profile
+          secret:
+            secretName: beer-s3-profile
