@@ -1,4 +1,5 @@
 from argparse import ArgumentParser
+from hashlib import sha256
 
 from pyspark.sql import SparkSession, Window, functions as F
 
@@ -41,6 +42,9 @@ def main():
     parser.add_argument(
         "output_uri", nargs="?", help="S3A directory for the Parquet ranking"
     )
+    parser.add_argument(
+        "--format", choices=("parquet", "csv"), default="parquet", help="Output format"
+    )
     args = parser.parse_args()
 
     spark = SparkSession.builder.appName("Beer style ratings").getOrCreate()
@@ -70,14 +74,22 @@ def main():
 
         if args.output_uri is not None:
             ranking = rank_styles(ratings.where(valid))
-            ranking.write.mode("overwrite").parquet(args.output_uri)
+            writer = ranking.write.mode("overwrite").format(args.format)
+            reader = spark.read.format(args.format)
+            if args.format == "csv":
+                writer = writer.option("header", True)
+                reader = reader.option("header", True).schema(ranking.schema)
+            writer.save(args.output_uri)
 
-            saved = spark.read.parquet(args.output_uri)
-            print(f"Output {args.output_uri}")
-            print(f"Ranked styles {saved.count()}")
-            saved.orderBy("rank").withColumn(
+            displayed = reader.load(args.output_uri).orderBy("rank").withColumn(
                 "weighted_mean", F.round("weighted_mean", 6)
-            ).show(5, truncate=False)
+            )
+            rows = displayed.toJSON().collect()
+            checksum = sha256("\n".join(rows).encode("utf-8")).hexdigest()
+            print(f"Output {args.output_uri}")
+            print(f"Ranked styles {len(rows)}")
+            print(f"Ranking SHA-256 {checksum}")
+            displayed.show(5, truncate=False)
     finally:
         spark.stop()
 
