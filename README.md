@@ -18,7 +18,7 @@ An Onyxia PySpark service with S3 access, Git, and write access to the project b
 
 ## Problem statement
 
-Which beer styles rank highest by review-count-weighted mean overall rating? Include styles with at least 20 beers rated above 0 and at most 5 with positive review counts.
+Which beer styles rank highest by review-count-weighted mean overall rating among styles with at least 20 beers with valid ratings and positive review counts?
 
 ## S3 paths
 
