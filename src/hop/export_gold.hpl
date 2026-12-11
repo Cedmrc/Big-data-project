@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pipeline>
+  <info>
+    <name>Export the Gold ranking from Trino</name>
+    <description>Read the Iceberg result by rank and write an ordered UTF-8 CSV.</description>
+    <pipeline_type>Normal</pipeline_type>
+    <parameters/>
+  </info>
+  <order>
+    <hop>
+      <from>Read Gold from Trino</from>
+      <to>Write ordered CSV</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <transform>
+    <name>Read Gold from Trino</name>
+    <type>TableInput</type>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <partitioning><method>none</method></partitioning>
+    <connection>beer-trino</connection>
+    <sql><![CDATA[
+SELECT "rank", style, beer_count, total_reviews, CAST(weighted_mean AS VARCHAR) AS weighted_mean
+FROM polaris.gold.beer_style_ratings
+ORDER BY "rank"
+]]></sql>
+    <limit>0</limit>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <use_named_parameters>N</use_named_parameters>
+    <GUI><xloc>150</xloc><yloc>120</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Write ordered CSV</name>
+    <type>TextFileOutput</type>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <partitioning><method>none</method></partitioning>
+    <separator>,</separator>
+    <enclosure>&quot;</enclosure>
+    <enclosure_forced>Y</enclosure_forced>
+    <enclosure_fix_disabled>N</enclosure_fix_disabled>
+    <header>Y</header>
+    <footer>N</footer>
+    <format>UNIX</format>
+    <encoding>UTF-8</encoding>
+    <compression>None</compression>
+    <fileNameInField>N</fileNameInField>
+    <file>
+      <name>${BEER_HOP_RUN_DIR}/beer_style_ratings</name>
+      <extension>csv</extension>
+      <append>N</append>
+      <split>N</split>
+      <haspartno>N</haspartno>
+      <add_date>N</add_date>
+      <add_time>N</add_time>
+      <pad>N</pad>
+      <do_not_right_pad>Y</do_not_right_pad>
+      <fast_dump>N</fast_dump>
+      <splitevery>0</splitevery>
+    </file>
+    <fields/>
+    <GUI><xloc>445</xloc><yloc>120</yloc></GUI>
+  </transform>
+  <notepads/>
+  <attributes/>
+  <transform_error_handling/>
+</pipeline>

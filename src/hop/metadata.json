@@ -1,0 +1,54 @@
+{
+  "rdbms": [
+    {
+      "name": "beer-trino",
+      "description": "Trino coordinator inside the Onyxia namespace",
+      "rdbms": {
+        "GENERIC": {
+          "pluginId": "GENERIC",
+          "pluginName": "Generic database",
+          "accessType": 0,
+          "hostname": "",
+          "port": "",
+          "databaseName": "",
+          "username": "",
+          "password": "",
+          "manualUrl": "jdbc:trino://beer-trino:8080?user=beer_analyst",
+          "attributes": {
+            "CUSTOM_DRIVER_CLASS": "io.trino.jdbc.TrinoDriver"
+          }
+        }
+      }
+    }
+  ],
+  "workflow-run-configuration": [
+    {
+      "name": "beer-gold-local",
+      "description": "Execute the publication workflow in the Onyxia service",
+      "engineRunConfiguration": {
+        "Local": {
+          "safe_mode": false
+        }
+      }
+    }
+  ],
+  "pipeline-run-configuration": [
+    {
+      "name": "beer-gold-local",
+      "description": "Execute the ordered JDBC export locally",
+      "configurationVariables": [],
+      "engineRunConfiguration": {
+        "Local": {
+          "feedback_size": "10000",
+          "sample_size": "100",
+          "sample_type_in_gui": "Last",
+          "rowset_size": "1000",
+          "safe_mode": false,
+          "show_feedback": false,
+          "topo_sort": false,
+          "gather_metrics": false
+        }
+      }
+    }
+  ]
+}

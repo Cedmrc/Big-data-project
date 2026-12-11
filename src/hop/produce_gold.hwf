@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<workflow>
+  <name>Produce beer style Gold ranking</name>
+  <description>Validate Silver, rebuild Gold with Trino, then verify and publish its ordered export.</description>
+  <parameters/>
+  <actions>
+    <action>
+      <name>Start</name>
+      <type>SPECIAL</type>
+      <repeat>N</repeat>
+      <schedulerType>0</schedulerType>
+      <parallel>N</parallel>
+      <xloc>64</xloc>
+      <yloc>96</yloc>
+    </action>
+    <action>
+      <name>Check Silver and prepare SQL</name>
+      <type>SHELL</type>
+      <insertScript>Y</insertScript>
+      <arg_from_previous>N</arg_from_previous>
+      <exec_per_row>N</exec_per_row>
+      <set_logfile>N</set_logfile>
+      <loglevel>Basic</loglevel>
+      <script><![CDATA[#!/usr/bin/env bash
+      exec bash "$BEER_HOP_REPO/src/gold/run_gold.sh" prepare-sql "$BEER_HOP_RUN_DIR/build_gold.sql"
+      ]]></script>
+      <parallel>N</parallel>
+      <xloc>240</xloc>
+      <yloc>96</yloc>
+    </action>
+    <action>
+      <name>Build Gold in Trino</name>
+      <type>SQL</type>
+      <connection>beer-trino</connection>
+      <sqlfromfile>Y</sqlfromfile>
+      <sqlfilename>${BEER_HOP_RUN_DIR}/build_gold.sql</sqlfilename>
+      <sqlfilename_encoding>UTF-8</sqlfilename_encoding>
+      <useVariableSubstitution>N</useVariableSubstitution>
+      <sendOneStatement>N</sendOneStatement>
+      <parallel>N</parallel>
+      <xloc>465</xloc>
+      <yloc>96</yloc>
+    </action>
+    <action>
+      <name>Export ranking through JDBC</name>
+      <type>PIPELINE</type>
+      <filename>${BEER_HOP_REPO}/src/hop/export_gold.hpl</filename>
+      <params_from_previous>N</params_from_previous>
+      <exec_per_row>N</exec_per_row>
+      <clear_files>N</clear_files>
+      <clear_rows>N</clear_rows>
+      <set_logfile>N</set_logfile>
+      <loglevel>Basic</loglevel>
+      <wait_until_finished>Y</wait_until_finished>
+      <run_configuration>beer-gold-local</run_configuration>
+      <parameters><pass_all_parameters>Y</pass_all_parameters></parameters>
+      <parallel>N</parallel>
+      <xloc>675</xloc>
+      <yloc>96</yloc>
+    </action>
+    <action>
+      <name>Verify and publish to S3</name>
+      <type>SHELL</type>
+      <insertScript>Y</insertScript>
+      <arg_from_previous>N</arg_from_previous>
+      <exec_per_row>N</exec_per_row>
+      <set_logfile>N</set_logfile>
+      <loglevel>Basic</loglevel>
+      <script><![CDATA[#!/usr/bin/env bash
+      set -euo pipefail
+      bash "$BEER_HOP_REPO/src/gold/run_gold.sh" publish-csv "$BEER_HOP_RUN_DIR/beer_style_ratings.csv"
+      touch "$BEER_HOP_RUN_DIR/published"
+      ]]></script>
+      <parallel>N</parallel>
+      <xloc>880</xloc>
+      <yloc>96</yloc>
+    </action>
+    <action>
+      <name>Success</name>
+      <type>SUCCESS</type>
+      <parallel>N</parallel>
+      <xloc>1085</xloc>
+      <yloc>96</yloc>
+    </action>
+    <action>
+      <name>Abort publication</name>
+      <type>ABORT</type>
+      <message>Gold automation stopped. Inspect the failed action in the Hop log.</message>
+      <loglevel>Error</loglevel>
+      <parallel>N</parallel>
+      <xloc>570</xloc>
+      <yloc>265</yloc>
+    </action>
+  </actions>
+  <hops>
+    <hop>
+      <from>Start</from>
+      <to>Check Silver and prepare SQL</to>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>Y</unconditional>
+    </hop>
+    <hop>
+      <from>Check Silver and prepare SQL</from>
+      <to>Build Gold in Trino</to>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>Build Gold in Trino</from>
+      <to>Export ranking through JDBC</to>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>Export ranking through JDBC</from>
+      <to>Verify and publish to S3</to>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>Verify and publish to S3</from>
+      <to>Success</to>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>Check Silver and prepare SQL</from>
+      <to>Abort publication</to>
+      <enabled>Y</enabled>
+      <evaluation>N</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>Build Gold in Trino</from>
+      <to>Abort publication</to>
+      <enabled>Y</enabled>
+      <evaluation>N</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>Export ranking through JDBC</from>
+      <to>Abort publication</to>
+      <enabled>Y</enabled>
+      <evaluation>N</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>Verify and publish to S3</from>
+      <to>Abort publication</to>
+      <enabled>Y</enabled>
+      <evaluation>N</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+  </hops>
+  <notepads/>
+  <attributes/>
+</workflow>
