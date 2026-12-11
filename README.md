@@ -1,47 +1,38 @@
-cd /home/onyxia/work/bigdata_project
-git pull --ff-only origin main
-
-cat > README.md <<'MD'
 # Beer Style Ratings on Onyxia
 
 **Authors** MORCIANO, Cédric and KEFIF, Sacha.
 
-**Prerequisites** Onyxia VS Code PySpark 4.3.0 with Hadoop S3A, Python 3, AWS CLI and Git. Configure an active AWS profile named `default` from Onyxia's S3 Profile Details.
+**Prerequisites** Onyxia VS Code PySpark 4.3.0 with Java 21, Python 3, uv, DuckDB CLI, AWS CLI v2, kubectl, and Helm. Set up an active `default` AWS shared profile from Onyxia Data Storage.
 
-**Dataset** [Beer Profile and Ratings Data Set](https://www.kaggle.com/datasets/ruthgn/beer-profile-and-ratings-data-set) by `ruthgn`, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The reference copy was downloaded on 10 December 2026. The raw CSV contains 3,197 records and is 1,249,676 bytes.
+**Dataset** Beer Profile and Ratings Data Set by ruthgn, downloaded on 10 December 2026. The selected CSV contains 3,197 records and is 1,249,676 bytes. [Kaggle dataset](https://www.kaggle.com/datasets/ruthgn/beer-profile-and-ratings-data-set) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-**Problem statement** Which beer styles rank highest by review-count-weighted mean overall rating among styles with at least 20 beers with valid ratings and positive review counts?
+**Research question** Which beer styles rank highest by review-count-weighted mean overall rating among styles with at least 20 beers with valid ratings and positive review counts?
 
-**S3 paths** In bucket `user-c-morciano-ece`, bronze is `bigdata_project/raw/beer_profile_and_ratings.csv` and gold is `bigdata_project/processed/style_ratings/` (Parquet). Silver is the validated DataFrame inside the Spark job.
+**S3 paths** The project bucket is `s3://user-c-morciano-ece/`.
 
-## Reproduction
+| Layer | Object key or prefix |
+|---|---|
+| Bronze | `bigdata_project/raw/beer_profile_and_ratings.csv` |
+| Silver | `bigdata_project/silver/beer_ratings.parquet`, `warehouse/silver/` |
+| Gold | `bigdata_project/gold/beer_style_ratings.csv`, `warehouse/gold/` |
 
-1. Download the Kaggle ZIP and upload the extracted `beer_profile_and_ratings.csv` to the bronze path via Onyxia's Data Storage. Set `BUCKET` to your own bucket if needed.
-2. Run in the Onyxia Bash terminal. Use the Wild Ale values printed by Spark in the verification command. The example uses the recorded result.
+**Reproduction** Save the Kaggle download as `archive.zip` in the Onyxia `work` folder. Run these commands there on a fresh setup. The scripts use the current namespace as the bucket name.
 
 ```bash
 git clone https://github.com/Cedmrc/Big-data-project.git bigdata_project
 cd bigdata_project
-export AWS_PROFILE=default
-BUCKET=user-c-morciano-ece
-ENDPOINT=https://s3.seaweedfs.adm.adaltas.cloud
-PROVIDER=software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider
-ROOT="$BUCKET/bigdata_project"
-KEY="$ROOT/raw/beer_profile_and_ratings.csv"
-spark-submit --master 'local[2]' \
-  --conf "spark.hadoop.fs.s3a.endpoint=$ENDPOINT" \
-  --conf spark.hadoop.fs.s3a.endpoint.region=us-east-1 \
-  --conf spark.hadoop.fs.s3a.path.style.access=true \
-  --conf "spark.hadoop.fs.s3a.aws.credentials.provider=$PROVIDER" \
-  src/beer_style_ratings.py "s3a://$KEY" "s3a://$ROOT/processed/style_ratings/"
-CSV="$(mktemp)"
-aws --endpoint-url "$ENDPOINT" --region us-east-1 s3 cp "s3://$KEY" "$CSV"
-python3 src/verify_style_rating.py "$CSV" "Wild Ale" 4.269975 23 5219
-bash src/benchmark_formats.sh "$BUCKET"
+BUCKET="$KUBERNETES_NAMESPACE"
+bash src/bronze/run_ingest_job.sh ../archive.zip
+bash src/silver/run_silver.sh "$BUCKET"
+bash src/polaris/deploy_polaris.sh "$BUCKET"
+bash src/silver/iceberg/run_iceberg.sh convert "$BUCKET"
+bash src/silver/iceberg/run_iceberg.sh register "$BUCKET"
+kubectl -n "$BUCKET" apply -f k8s/trino/gold-trino.yaml
+kubectl -n "$BUCKET" rollout status deployment/beer-trino --timeout=10m
+bash src/hop/install_hop.sh
+bash src/hop/run_hop_gold.sh
 ```
 
-**Restart** Relaunch PySpark with a fresh S3 profile, reopen or reclone the checkout, and rerun from `export AWS_PROFILE=default`. The ranking job overwrites the gold prefix. [Execution evidence](evidence/).
-MD
+**Restart** Keep the same PySpark service through Iceberg registration. With Silver registered and Trino running, rerun Hop to refresh Gold. [Audits, benchmark, and recovery](src/REPRODUCTION.md)
 
-git diff --check
-git --no-pager diff -- README.md
+**Result** The Gold table `polaris.gold.beer_style_ratings` contains 91 styles. Wild Ale ranks first at 4.269975 from 23 beers and 5,219 reviews. [Independent verification](evidence/04_independent_verification.png) · [Execution evidence](evidence/)
