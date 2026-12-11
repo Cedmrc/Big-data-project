@@ -1,0 +1,12 @@
+apiVersion: v2
+name: beer-polaris
+description: Polaris REST catalog and PostgreSQL metastore for the beer project
+type: application
+version: 1.0.0
+dependencies:
+  - name: polaris
+    version: 1.8.0
+    repository: https://downloads.apache.org/polaris/helm-chart
+  - name: postgresql
+    version: 18.12.15
+    repository: oci://registry-1.docker.io/bitnamicharts

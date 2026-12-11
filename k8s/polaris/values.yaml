@@ -1,0 +1,112 @@
+postgresql:
+  fullnameOverride: beer-polaris-postgres
+  auth:
+    username: polaris
+    database: polaris
+    existingSecret: beer-polaris-db
+  primary:
+    initdb:
+      scripts:
+        10-polaris.sql: |
+          CREATE SCHEMA IF NOT EXISTS polaris_schema AUTHORIZATION polaris;
+    persistence:
+      size: 1Gi
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 250m
+        memory: 256Mi
+
+polaris:
+  fullnameOverride: beer-polaris
+  realmContext:
+    realms: ["POLARIS"]
+  authentication:
+    type: internal
+  persistence:
+    type: relational-jdbc
+    relationalJdbc:
+      additionalProperties:
+        currentSchema: polaris_schema
+      secret:
+        name: beer-polaris-db
+        username: username
+        password: password
+        jdbcUrl: jdbcUrl
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  envFrom:
+    - secretRef:
+        name: beer-polaris-s3
+  extraEnv:
+    - name: AWS_REGION
+      value: us-east-1
+    - name: POLARIS_BOOTSTRAP_CREDENTIALS
+      valueFrom:
+        secretKeyRef:
+          name: beer-polaris-root
+          key: bootstrap
+  extraInitContainers:
+    - name: prepare-metastore
+      image: apache/polaris-admin-tool:1.8.0
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+      env:
+        - name: POLARIS_PERSISTENCE_TYPE
+          value: relational-jdbc
+        - name: QUARKUS_DATASOURCE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: beer-polaris-db
+              key: username
+        - name: QUARKUS_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: beer-polaris-db
+              key: password
+        - name: QUARKUS_DATASOURCE_JDBC_URL
+          valueFrom:
+            secretKeyRef:
+              name: beer-polaris-db
+              key: jdbcUrl
+        - name: ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: beer-polaris-root
+              key: password
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          attempt=1
+          while [ "$attempt" -le 30 ]; do
+            if result="$(java -jar /deployments/polaris-admin-tool.jar bootstrap \
+              -r POLARIS -c "POLARIS,root,$ROOT_PASSWORD" 2>&1)"; then
+              echo "Polaris metastore bootstrapped."
+              exit 0
+            fi
+            if printf '%s\n' "$result" | grep -qi 'already been bootstrapped'; then
+              echo "Polaris metastore already initialized."
+              exit 0
+            fi
+            echo "Waiting for the Polaris metastore."
+            attempt=$((attempt + 1))
+            sleep 4
+          done
+          echo "Polaris metastore bootstrap failed." >&2
+          exit 1
+  livenessProbe:
+    initialDelaySeconds: 90
